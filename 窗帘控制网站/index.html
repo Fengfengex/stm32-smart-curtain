@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1b1a">
+<title>窗帘控制</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#1c1b1a; --panel:#232220; --line:#44413c; --muted:#b9b5ab; --text:#f5f3eb;
+  --lime:#c3f179; --amber:#ffd087; --coral:#ff897b; --mint:#8be3c5; --blue:#9bceff;
+  --mono:"IBM Plex Mono",Consolas,"SFMono-Regular",monospace;
+  font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--text); background:var(--bg); font-size:16px;
+}
+* {box-sizing:border-box}
+body, h1, h2, p, ol {margin:0}
+body {min-height:100vh}
+button {font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
+button:focus-visible {outline:3px solid var(--amber);outline-offset:3px}
+button:disabled {cursor:default}
+[hidden] {display:none!important}
+main {max-width:1192px; margin:auto; padding:0 clamp(16px,4.5vw,56px) max(40px,env(safe-area-inset-bottom))}
+header {display:flex;justify-content:space-between;align-items:center;gap:16px;padding:clamp(22px,4.3vw,46px) 0 24px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.brand {display:flex; align-items:center; gap:13px}
+h1 {font-size:clamp(23px,3vw,32px);font-weight:760;letter-spacing:-.05em;line-height:1.25}
+.mark {display:flex;gap:3px;align-items:flex-start;transform:skew(-10deg);height:30px}
+.mark i {display:block;width:5px;background:var(--coral);height:100%}
+.mark i:nth-child(2){height:81%;background:#ffad82}.mark i:nth-child(3){height:67%;background:#d9db92}.mark i:nth-child(4){height:49%;background:var(--lime)}
+.connection {display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:30px;padding:7px 12px;font-size:14px;white-space:nowrap;color:var(--muted)}
+.connection-label {display:grid;gap:2px;line-height:1.25}
+#serialPort {font-weight:650;font-variant-numeric:tabular-nums}
+.dot {width:8px;height:8px;background:#99958f;border-radius:50%}
+.connection.online {color:var(--lime);border-color:#515b41}.online .dot{background:var(--lime)}
+.board {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(290px,.9fr);gap:14px}
+.card {border:1px solid var(--line);border-radius:14px;min-width:0;background:var(--panel);padding:clamp(20px,2.4vw,30px)}
+h2 {font-size:19px;font-weight:690;line-height:1.3;letter-spacing:-.025em}
+.subtitle,.meta,.hint {color:var(--muted);font-size:14px;line-height:1.55}
+.hero {grid-column:1;grid-row:1;position:relative;isolation:isolate;overflow:hidden;background:#22211f;display:flex;flex-direction:column;justify-content:space-between;min-height:306px}
+.hero::before {content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(#59554b88 .8px,transparent 1px);background-size:14px 14px;mask-image:linear-gradient(100deg,transparent,#000 52%);opacity:.75}
+.target {font-size:clamp(40px,6vw,76px);font-weight:760;line-height:1.08;letter-spacing:-.06em;margin:10px 0 12px}
+.target.waiting {font-size:clamp(32px,4vw,50px)}
+.hero-copy {position:relative;z-index:1;align-self:flex-start;pointer-events:none}
+.mode-line {display:inline-block;color:#ddd8ca;font-size:14px;border-left:2px solid #978a78;padding-left:8px;line-height:1.25}
+.window {position:absolute;top:14%;bottom:14%;right:2%;width:64%;pointer-events:none}
+.window canvas {display:block;width:100%;height:100%}
+.protect {position:relative;display:flex;align-items:center;gap:9px;font-size:14px}
+.protect .led {width:9px;height:9px;border:2px solid var(--muted);border-radius:2px;transform:rotate(45deg)}
+.protect .subtitle {color:#ddd8ce}
+#lock {color:var(--mint);font-weight:620}
+.hero[data-wet="true"] #lock {color:var(--amber)}
+.hero[data-wet="true"] .led {background:var(--amber);border-color:var(--amber)}
+.hero[data-known="false"] #lock {color:var(--muted)}
+.controls {grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:16px}
+.group {display:flex;gap:6px}.group button {flex:1;min-width:0}
+.modes {background:#191918;border:1px solid var(--line);border-radius:8px;padding:4px}
+.modes button {min-height:44px;border:0;background:transparent;color:var(--muted);border-radius:5px;font-size:15px;font-weight:650}
+.modes button[aria-pressed="true"] {background:var(--lime);color:#202714}
+.modes button:disabled:not([aria-pressed="true"]),.actions button:disabled {opacity:.48}
+.actions {gap:8px}
+.actions button,.more {min-height:46px;border:1px solid #615c53;background:#302e2a;border-radius:7px;font-weight:640}
+.actions button {display:flex;align-items:center;justify-content:center;gap:9px}
+@media(hover:hover){.actions button:enabled:hover,.more:hover,.modes button:enabled:hover{background:#413e37}}
+.actions button:enabled:active {transform:translateY(1px)}
+.curtain-icon {width:17px;height:13px;display:inline-block;position:relative;border-top:1.5px solid currentColor}
+.curtain-icon::before,.curtain-icon::after {content:"";position:absolute;top:2px;bottom:0;width:3px;border:1px solid;border-top:0}
+.curtain-icon::before {left:1px}.curtain-icon::after {right:1px}
+.curtain-icon.close::before,.curtain-icon.close::after {width:6px}
+.hint {margin-top:auto;line-height:1.65}
+.hint:empty {display:none}
+#feedback {color:var(--amber);font-size:14px;line-height:1.5}
+#feedback:empty {display:none}
+.pair-pref {border-top:1px solid var(--line);padding-top:8px}
+.pair-pref label {display:inline-flex;align-items:center;min-height:44px;gap:9px;cursor:pointer;font-size:14px}
+.pair-pref input {width:18px;height:18px;accent-color:var(--lime);margin:0}
+.pair-pref input:focus-visible {outline:2px solid var(--amber);outline-offset:2px}
+.pair-note {font-size:13px;color:var(--muted);line-height:1.5}
+.sensors {grid-column:1;grid-row:2}.section-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#sync {color:var(--muted);font:13px/1.5 var(--mono)}
+.fields {display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:22px}
+.field {min-width:0}
+.field+.field {border-left:1px solid var(--line);padding-left:22px}
+.field-title {display:flex;align-items:center;gap:8px;font-size:14px;color:#d8d5cc}
+.sun,.drop {display:inline-block;width:11px;height:11px}
+.sun {border:2px solid var(--amber);border-radius:50%;outline:1px dotted var(--amber);outline-offset:2px;margin:0 2px}
+.drop {border:2px solid var(--mint);border-radius:0 65% 58% 65%;transform:rotate(45deg);margin:0 2px}
+.value {display:flex;align-items:baseline;gap:5px;margin:9px 0 12px;color:var(--text);font:500 clamp(32px,4.4vw,54px)/1.06 var(--mono);letter-spacing:-.07em;font-variant-numeric:tabular-nums}
+.value small {font-size:14px;letter-spacing:0;color:var(--muted)}
+.bar {height:7px;position:relative;background:#48443c;border-radius:2px;isolation:isolate}
+.bar-fill {display:block;height:100%;width:0;border-radius:2px;background:var(--amber)}
+.rainbar .bar-fill {background:var(--mint)}
+.rainbar::after,.bar.has-threshold::after {position:absolute;content:"";left:clamp(0px,calc(var(--threshold) - 1px),calc(100% - 2px));top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 0 1px #252421}
+.raw,#threshold,.light-threshold,.calibration {font-size:13px;line-height:1.55;color:var(--muted)}
+.light-threshold {margin-top:4px}.light-threshold b{color:var(--text);font-weight:600}
+.threshold-form {margin-top:12px;font-size:13px}
+.threshold-form label {display:block;margin-bottom:4px;color:var(--muted)}
+.threshold-entry {display:flex;flex-wrap:wrap;gap:5px}
+.threshold-entry input,.threshold-entry button {box-sizing:border-box;min-height:44px;border:1px solid #746e61;border-radius:6px}
+.threshold-entry input {width:4.3em;padding:0 6px;background:var(--bg);color:var(--text);font:16px var(--mono)}
+.threshold-entry button {min-width:44px;padding:0 7px;background:var(--amber);color:#241c0e;font-weight:650}
+.threshold-entry input:focus-visible {outline:2px solid var(--amber);outline-offset:2px}
+.threshold-entry :disabled {opacity:.5}
+.threshold-note {color:var(--muted);margin-top:5px;line-height:1.5}.threshold-note:empty {display:none}
+.raw {margin-top:9px;font-family:var(--mono)}
+.calibration {margin-top:10px}.calibration summary{width:fit-content;cursor:pointer;padding:12px 0}.calibration summary:focus-visible{outline:2px solid var(--amber)}.calibration p{padding:0 0 5px;max-width:42em}
+.calibration-data{max-width:46em;margin:0}.calibration-data dt{color:var(--text);font-size:14px;font-weight:650;margin:10px 0 3px}.calibration-data dd{margin:0 0 12px;line-height:1.65}.calibration-data b{color:var(--text);font-family:var(--mono);font-weight:600}
+.header-tools {display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.pair-jump,.sharing a,.sharing h2,.sharing h3 {color:var(--blue)}
+.pair-jump {display:inline-flex;align-items:center;min-height:44px;font-size:14px;text-underline-offset:4px;white-space:nowrap}
+.sharing {margin-top:16px;border:1px solid #4f7190;border-radius:12px;padding:clamp(16px,3vw,28px);background:#20262c;scroll-margin-top:12px}
+.sharing ol {padding:4px 0 0 1.5em;max-width:54em}.sharing li{margin:0 0 8px;font-size:14px;line-height:1.65}
+.sharing li::marker,.sharing strong,.sharing a {color:var(--blue)}
+.sharing a {text-underline-offset:3px}.sharing .pair-action {align-self:flex-start;min-height:44px;padding:8px 14px;border:1px solid var(--blue);border-radius:7px;background:transparent;color:var(--blue)}
+.sharing :is(summary,button,a):focus-visible,.pair-jump:focus-visible {outline:2px solid var(--blue);outline-offset:3px}
+.sharing p {max-width:48em;font-size:14px;line-height:1.6;color:var(--muted)}
+.sharing h3 {font-size:16px;margin:0}.qr-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:18px;margin:16px 0}
+.qr-card {min-width:0;border-top:1px solid #466079;padding-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.sharing .qr-image {display:block;width:min(216px,100%);height:auto;margin-top:6px;image-rendering:pixelated}
+.sharing .save-qr {display:inline-flex;align-items:center;min-height:44px;font-size:15px}
+.sharing summary {width:fit-content;cursor:pointer;color:var(--blue);padding:12px 0;min-height:44px}
+.sharing > summary {width:100%;font-size:19px;font-weight:690;line-height:1.3}
+.sharing:not([open]) {padding-block:5px}
+#pairAccessHint {margin:10px 0}
+.events {grid-column:2;grid-row:2}
+.log {list-style:none;padding:0;margin:14px 0 0}
+.log li {display:grid;grid-template-columns:7ch 1fr;gap:13px;align-items:baseline;border-top:1px solid var(--line);padding:10px 0;font-size:14px;line-height:1.55}
+.log time {font:12px/1.5 var(--mono);color:var(--muted);white-space:nowrap}
+.empty {color:var(--muted);margin-top:18px;font-size:14px;line-height:1.6}
+.more {padding:0 12px;min-height:44px;margin-top:8px;background:transparent;font-size:14px}
+@media(max-width:760px){
+  main{max-width:620px}
+  header{margin-bottom:14px;padding-bottom:18px}
+  .board{grid-template-columns:1fr;gap:12px}
+  .hero,.controls,.sensors,.events{grid-column:auto;grid-row:auto}
+  .hero{min-height:220px}.window{top:8%;bottom:12%;right:1%;width:64%}
+  .target{font-size:48px}.controls{gap:12px}
+  .fields{gap:16px;margin-top:17px}.field+.field{padding-left:16px}
+}
+@media(max-width:370px){
+  main{padding-left:12px;padding-right:12px}.card{padding:16px}
+  .window{width:58%}.target{font-size:40px}.hero{min-height:195px}
+}
+@media(prefers-reduced-motion:no-preference){.actions button,.modes button{transition:background-color .15s ease,transform .15s ease}.bar-fill{transition:width .22s ease-out}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>窗帘控制</h1></div>
+  <div class="header-tools"><a class="pair-jump" href="#sharing">手机扫码</a><span id="connection" class="connection" role="status"><span class="dot"></span><span class="connection-label"><span id="connectionText">连接中</span><span id="serialPort" hidden></span></span></span></div>
+</header>
+<div class="board">
+  <section class="card hero" id="overview" aria-label="窗帘状态" data-known="false">
+    <div class="hero-copy"><h2 class="subtitle">窗帘目标</h2><p class="target waiting" id="target">待连接</p><p class="mode-line" id="mode">等候设备</p></div>
+    <div id="window" class="window" aria-hidden="true"><canvas id="fabric"></canvas></div>
+    <div class="protect"><span class="led" aria-hidden="true"></span><span class="subtitle">雨天保护</span><strong id="lock">—</strong></div>
+  </section>
+  <section class="card controls" aria-labelledby="controlTitle">
+    <h2 id="controlTitle">控制</h2>
+    <div class="group modes" role="group" aria-label="工作模式">
+      <button type="button" data-cmd="MODE AUTO" aria-pressed="false" disabled>自动</button>
+      <button type="button" data-cmd="MODE MANUAL" aria-pressed="false" disabled>手动</button>
+    </div>
+    <div class="group actions" role="group" aria-label="窗帘操作">
+      <button type="button" data-cmd="OPEN" aria-describedby="hint" disabled><span class="curtain-icon" aria-hidden="true"></span>开帘</button>
+      <button type="button" data-cmd="CLOSE" aria-describedby="hint" disabled><span class="curtain-icon close" aria-hidden="true"></span>关帘</button>
+    </div>
+    <p class="hint" role="status" id="hint">正在等待设备回传。</p><p id="feedback" role="status"></p>
+    <div class="pair-pref" id="rememberControl" hidden><label><input type="checkbox" id="remember" disabled>记住此设备</label><p id="pairNote" class="pair-note" role="status"></p></div>
+  </section>
+  <section class="card sensors" aria-labelledby="sensorTitle">
+    <div class="section-head"><h2 id="sensorTitle">传感器</h2><span id="sync">等待首次回传</span></div>
+    <div class="fields">
+      <div class="field">
+        <p class="field-title"><i class="sun" aria-hidden="true"></i>相对光照</p>
+        <p class="value"><span id="light">—</span><small>%</small></p>
+        <div class="bar" id="lightBar" aria-hidden="true"><i id="lightMeter" class="bar-fill"></i></div>
+        <p class="raw" id="lightRawLine" hidden>原始 <span id="lightRaw">—</span> ADC</p>
+        <p class="light-threshold"><b id="lightThreshold">等待同步光照阈值</b></p>
+        <p class="light-threshold" id="lightRule" hidden>自动模式下，高于白线开帘，低于白线关帘，等于白线时保持当前状态。雨锁优先关帘。</p>
+        <form class="threshold-form" id="lightForm" novalidate>
+          <label for="lightInput">设置阈值（%）</label>
+          <div class="threshold-entry">
+            <input id="lightInput" type="text" inputmode="numeric" autocomplete="off" aria-describedby="lightNote" disabled>
+            <button type="submit" id="applyLight" disabled>应用</button>
+          </div>
+          <p class="threshold-note" id="lightNote" role="status"></p>
+        </form>
+      </div>
+      <div class="field"><p class="field-title"><i class="drop" aria-hidden="true"></i>雨滴板湿润度</p><p class="value"><span id="wetness">—</span><small>%</small></p><div class="bar rainbar" id="rainbar" aria-hidden="true"><i id="rainMeter" class="bar-fill"></i></div><p class="raw">原始 <span id="rain">—</span> ADC</p><p id="threshold">≤ 2800 ADC 触发雨锁</p></div>
+    </div>
+    <details class="calibration" id="lightCalibration">
+      <summary>光照标定</summary>
+      <dl class="calibration-data">
+        <dt>初次明暗对照</dt>
+        <dd>明亮时约 <b>126</b>，遮光时约 <b>4091 ADC</b>。</dd>
+        <dt>接入模拟输出 AO 后复测</dt>
+        <dd>不遮光约 <b>300～2300</b>，遮光约 <b>2300～3447 ADC</b>。</dd>
+        <dt>自动开合设置</dt>
+        <dd id="lightSettings">等待控制板回传设置。</dd>
+        <dt>网页百分比</dt>
+        <dd>每轮取 8 次采样平均值。相对光照 =（4095 − 原始 ADC）÷ 4095 × 100%，取整数部分。例如现场的 <b>1838 ADC → 55%</b>。读数越小越亮，0 和 4095 是换算端点。实际照度（lx）需要另用照度计标定。</dd>
+      </dl>
+    </details>
+    <details class="calibration"><summary>湿润度标定</summary><p>以干板 4092 ADC 为 0%，滴水样本 1600 ADC 为 100%，中间线性换算。雨锁按原始 ADC 判断。</p></details>
+  </section>
+  <section class="card events" aria-labelledby="eventTitle"><h2 id="eventTitle">最近动作</h2><p class="empty" id="eventEmpty">等待设备事件。</p><ol id="eventList" class="log"></ol><button type="button" id="more" class="more" aria-expanded="false" aria-controls="eventList" hidden>显示更多</button></section>
+</div>
+<details class="sharing" id="sharing">
+  <summary>手机访问二维码</summary>
+  <p id="pairAccessHint" role="status">正在检查配对状态…</p>
+  <div class="qr-grid" id="pairCodes" hidden>
+    <div class="qr-card" data-pair-kind="lan">
+      <h3>同一热点 · 局域网码</h3><p>连上电脑所在的受信热点，扫码打开。收藏后可直接访问。</p>
+      <img id="lanQrImage" class="qr-image" alt="局域网窗帘配对二维码" hidden>
+      <p class="qr-status" role="status"></p>
+      <button type="button" class="pair-action" hidden>重新加载局域网码</button>
+      <a class="save-qr" download="窗帘局域网手机配对.png" hidden>保存局域网码</a>
+    </div>
+    <div class="qr-card" data-pair-kind="private">
+      <h3>异地 · Tailscale 私网码</h3><p>接受电脑共享邀请并连接 Tailscale 后扫码。</p>
+      <img id="privateQrImage" class="qr-image" alt="私网窗帘配对二维码" hidden>
+      <p class="qr-status" role="status"></p>
+      <button type="button" class="pair-action" hidden>重新加载私网码</button>
+      <a class="save-qr" id="savePrivateQr" download="窗帘私网手机配对.png" hidden>保存私网码</a>
+    </div>
+  </div>
+  <details id="privateSharing" hidden><summary>怎样分享给家人？</summary>
+  <ol>
+    <li><strong>你共享电脑。</strong>打开 <a href="https://login.tailscale.com/admin/machines" rel="noopener noreferrer" target="_blank">Tailscale 设备管理</a>，找到连接窗帘的电脑，点「⋯ → Share（共享）」，把邀请链接私发给家人。</li>
+    <li><strong>家人连接 Tailscale。</strong>在手机上<a href="https://tailscale.com/download" rel="noopener noreferrer" target="_blank">安装 Tailscale</a>，用自己的账号登录，打开你的邀请链接并接受共享，然后在 App 中开启连接。</li>
+    <li><strong>家人扫码进入窗帘网页。</strong>点上方“保存私网码”，把图片私发给对方，从相册识别并在浏览器打开。二维码含窗帘控制权限。</li>
+  </ol>
+  <p>家人看到「已连接」后，可勾选「记住此设备」并收藏网页。以后连接 Tailscale，打开书签即可。</p>
+</details>
+</details>
+</main>
+<script>
+"use strict";
+// The window illustrates the commanded curtain travel. The board has no position sensor.
+function createCurtainView(canvas) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return () => {};
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let current = null, target = null, frame = 0;
+  let width = 0, height = 0, ratio = 1;
+
+  function draw() {
+    if (!width || !height) return;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const scale = Math.min(width / 360, height / 212);
+    ctx.translate((width - 360 * scale) / 2, (height - 212 * scale) / 2);
+    ctx.scale(scale, scale);
+    // Oblique projection of the rail. Every point is expressed relative to the frame.
+    function project(u, v, depth = 0) {
+      return [19 + 320*u + 4*v + depth, 47 - 26*u + 138*v + .65*depth];
+    }
+    function path(points, closed = false) {
+      ctx.beginPath();
+      points.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+      if (closed) ctx.closePath();
+    }
+    function outline(points, color, weight = 1) {
+      path(points); ctx.strokeStyle = color; ctx.lineWidth = weight; ctx.stroke();
+    }
+    const corners = [project(0,0),project(1,0),project(1,1),project(0,1)];
+    path(corners,true);ctx.fillStyle="#242628";ctx.fill();
+    ctx.save();ctx.clip();
+    const center=project(.29,.39);
+    ctx.beginPath();ctx.arc(center[0],center[1],21,0,2*Math.PI);
+    ctx.strokeStyle=current===null?"#655f58":"#b87860";ctx.lineWidth=.9;ctx.stroke();
+    for(let j=0;j<15;j++){
+      const points=[];
+      for(let k=0;k<=44;k++){
+        const u=k/44;
+        const v=.62+.024*j+.05*Math.sin(u*5+j*.035)+.055*Math.cos(u*10+.25);
+        points.push(project(u,v));
+      }
+      outline(points,current===null?"#42403c":"#59564a",.8);
+    }
+    ctx.restore();
+    path(corners,true);ctx.strokeStyle="#7c766a";ctx.lineWidth=1.2;ctx.stroke();
+    outline([project(-.018,-.025),project(1.018,-.025)],"#d4c9ac",2.1);
+    outline([project(-.015,1.026),project(1.018,1.026)],"#656155",1);
+
+    if(current===null) return;
+    const span=.22+.765*current;
+    function fold(u,v){
+      const t=u*2*Math.PI*8.5+.35*Math.sin(v*2.2+u*3);
+      const wave=Math.sin(t);
+      const x=1-span*(1-u)-.008*Math.sin(v*Math.PI)*(1-u);
+      const y=.009+v*(.95+.03*Math.cos(t)+.012*Math.sin(u*7));
+      return project(x,y,(2.5+2.3*v)*wave);
+    }
+    function hue(u) {
+      // Rose and amber blend into lilac and turquoise at the leading edge of each fold.
+      if(u<.38) return 24-27*u/.38;
+      if(u<.72) return 357-93*(u-.38)/.34;
+      return 264-88*(u-.72)/.28;
+    }
+    const cols=85, rows=29;
+    for(let i=0;i<cols;i++){
+      const u=i/cols, next=(i+1)/cols;
+      const face=(1+Math.cos(u*2*Math.PI*8.5+.25))/2;
+      path([fold(u,0),fold(next,0),fold(next,1),fold(u,1)],true);
+      ctx.fillStyle="hsl("+hue(u)+" 41% "+(13+face*17)+"%)";ctx.fill();
+    }
+    for(let j=0;j<=rows;j++){
+      const v=j/rows;
+      ctx.lineWidth=j===0||j===rows?1.5:.78;
+      const g=ctx.createLinearGradient(fold(0,v)[0],0,fold(1,v)[0],0);
+      g.addColorStop(0,"#ffb383");g.addColorStop(.38,"#ff777e");g.addColorStop(.72,"#afa2fb");g.addColorStop(1,"#71d6c1");
+      const points=[];
+      for(let i=0;i<=cols;i++) points.push(fold(i/cols,v));
+      path(points);ctx.strokeStyle=g;ctx.stroke();
+    }
+    for(let i=0;i<=17;i++){
+      const u=i/17, points=[];
+      for(let j=0;j<=12;j++) points.push(fold(u,j/12));
+      outline(points,"hsla("+hue(u)+",65%,75%,.35)",.75);
+    }
+  }
+  function resize() {
+    const box=canvas.getBoundingClientRect();
+    width=box.width;height=box.height;ratio=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+    draw();
+  }
+  function finish() {cancelAnimationFrame(frame);frame=0;current=target;draw();}
+  if(window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener("resize",resize);
+  if(motion.addEventListener) motion.addEventListener("change",finish);
+  else if(motion.addListener) motion.addListener(finish);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden) finish();});
+  resize();
+  return command=>{
+    const next=command==="OPEN"?0:command==="CLOSE"?1:null;
+    if(next===target) return;
+    const start=current;
+    target=next;
+    if(start===null||next===null||motion.matches||document.hidden){finish();return;}
+    cancelAnimationFrame(frame);
+    const began=performance.now();
+    function tick(now) {
+      const t=Math.min((now-began)/520,1);
+      current=start+(next-start)*(1-Math.pow(1-t,3));draw();
+      if(t<1) frame=requestAnimationFrame(tick);
+      else frame=0;
+    }
+    frame=requestAnimationFrame(tick);
+  };
+}
+</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const buttons=Array.from(document.querySelectorAll("[data-cmd]"));
+const modeNames={AUTO:"自动",MANUAL:"手动",SET:"设置"};
+const commandNames={OPEN:"开帘",CLOSE:"关帘","MODE AUTO":"切换自动模式","MODE MANUAL":"切换手动模式"};
+const eventNames={
+  RAIN_ON:"雨锁生效",RAIN_OFF:"雨锁解除",RAIN_CLOSE:"遇雨，控制板发出关帘指令",
+  AUTO_OPEN:"光照触发自动开帘",AUTO_CLOSE:"光照触发自动关帘",
+  KEY_OPEN:"实体按键开帘",KEY_CLOSE:"实体按键关帘",KEY_BLOCKED:"实体按键请求开帘，雨锁已阻止",
+  REMOTE_OPEN:"网页请求开帘，设备已接受",REMOTE_CLOSE:"网页请求关帘，设备已接受",
+  REMOTE_BLOCKED:"网页请求开帘，雨锁已阻止",MODE_AUTO:"切换到自动模式",MODE_MANUAL:"切换到手动模式",MODE_SET:"进入阈值设置"
+};
+const resultText={
+  RAIN_LOCK:"设备拒绝开帘，雨锁正在生效。",MODE:"设备当前模式不允许此操作。",
+  BUSY:"设备正在处理上一条指令。",TIMEOUT:"设备确认超时，请核对最新目标。",
+  OFFLINE:"控制板已离线。",COMMAND:"设备不支持此指令。",UNSUPPORTED:"当前固件仅支持在 OLED 上调节阈值。"
+};
+const renderCurtain=createCurtainView(byId("fabric"));
+const clockFormat=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+const dateFormat=new Intl.DateTimeFormat("zh-CN",{month:"numeric",day:"numeric"});
+const savedKey="curtainRememberedToken";
+function rememberedToken(){
+  try {return localStorage.getItem(savedKey)||"";} catch {return "";}
+}
+let token=rememberedToken();
+try {token=sessionStorage.getItem("curtainToken")||token;} catch {}
+let accessKind="paired", accessChecked=false, nextAccessAttempt=0;
+let pairingVerified=false, storageMessage="";
+const qrCards=Array.from(document.querySelectorAll("[data-pair-kind]"));
+let qrVersion=0;
+function clearPairCodes(){
+  qrVersion++;
+  byId("pairCodes").hidden=true;
+  for(const card of qrCards){
+    delete card.dataset.state;
+    const image=card.querySelector("img"), save=card.querySelector("a");
+    image.hidden=true;image.removeAttribute("src");
+    save.hidden=true;save.removeAttribute("href");
+    card.querySelector("button").hidden=true;
+    card.querySelector(".qr-status").textContent="";
+  }
+}
+async function loadPairCode(card){
+  if(!pairingVerified || unauthorized || card.dataset.state==="loading") return;
+  const version=qrVersion,kind=card.dataset.pairKind;
+  if(accessKind==="wifi" && kind!=="lan") return;
+  const status=card.querySelector(".qr-status"),retry=card.querySelector("button");
+  card.dataset.state="loading";retry.hidden=true;status.textContent="正在读取配对码…";
+  try{
+    const result=await api("/api/"+kind+"-pairing",{},6000);
+    if(version!==qrVersion) return;
+    if(typeof result.image!=="string" || !result.image.startsWith("iVBORw0KGgo")) throw new Error("IMAGE");
+    const url="data:image/png;base64,"+result.image;
+    const image=card.querySelector("img"),save=card.querySelector("a");
+    image.src=url;image.hidden=false;
+    save.href=url;save.hidden=false;
+    status.textContent="";card.dataset.state="ready";
+  }catch(err){
+    if(version!==qrVersion) return;
+    if(err.message==="UNAUTHORIZED"){forgetInvalidToken();paint();return;}
+    card.dataset.state="error";retry.hidden=false;
+    status.textContent=kind==="private"?"请检查网关电脑的 Tailscale 连接及私网入口，再重试。":"请检查网关电脑的局域网连接，再重试。";
+  }
+}
+function updatePairCodes(){
+  const allowed=pairingVerified && !unauthorized;
+  byId("privateSharing").hidden=!allowed || accessKind==="wifi";
+  byId("pairCodes").hidden=!allowed;
+  byId("pairAccessHint").hidden=allowed;
+  if(!allowed){
+    text("pairAccessHint",data?.networkError?"等待网关恢复连接。":unauthorized && accessChecked?"请在网关电脑打开窗帘网页，获取此入口的配对码。":"正在连接网关…");
+    return;
+  }
+  for(const card of qrCards){
+    card.hidden=accessKind==="wifi" && card.dataset.pairKind!=="lan";
+    if(byId("sharing").open && !card.hidden && !document.hidden && !card.dataset.state) loadPairCode(card);
+  }
+}
+function forgetInvalidToken(){
+  epoch++;clearPairCodes();
+  try {if(localStorage.getItem(savedKey)===token) localStorage.removeItem(savedKey);} catch {}
+  try {if(sessionStorage.getItem("curtainToken")===token) sessionStorage.removeItem("curtainToken");} catch {}
+  token="";accessKind="paired";pairingVerified=false;storageMessage="";feedback="";
+  unauthorized=true;data=null;clearHistory();
+}
+let unauthorized=!token, data=null, feedback="", samplesAt=null, events=[], showAll=false;
+let sending=false,polling=false,epoch=0,lastLogKey="",awaitingState=null;
+let thresholdDraft=null, thresholdPending=null, thresholdNote="";
+const dryReference=4092, wetReference=1600;
+function platePercent(raw){
+  const fraction=(dryReference-raw)/(dryReference-wetReference);
+  return 100*Math.max(0,Math.min(1,fraction));
+}
+function text(id,value){
+  const el=byId(id);
+  if(el.textContent!==value) el.textContent=value;
+}
+function clearHistory(){
+  samplesAt=null;events=[];showAll=false;lastLogKey="";awaitingState=null;
+  thresholdDraft=null;thresholdPending=null;thresholdNote="";
+}
+function takeLinkToken(){
+  if(location.hash==="#sharing") byId("sharing").open=true;
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  const incoming=fragment.get("token");
+  if(incoming===null) return;
+  clearPairCodes();
+  token=incoming;accessKind="paired";accessChecked=false;nextAccessAttempt=0;pairingVerified=false;storageMessage="";
+  try{sessionStorage.setItem("curtainToken",token);}catch{}
+  const showPairing=fragment.get("view")==="pairing";
+  history.replaceState(null,"",location.pathname+location.search+(showPairing?"#sharing":""));
+  if(showPairing){byId("sharing").open=true;byId("sharing").scrollIntoView();}
+  epoch++;unauthorized=!token;data=null;feedback="";clearHistory();
+}
+function help(st){
+  if(data?.networkError) return data.reason;
+  if(!accessChecked) return "正在连接窗帘网关…";
+  if(unauthorized){
+    const host=location.hostname;
+    const onPrivate=host.endsWith(".ts.net") || /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
+    if(onPrivate) return "已打开私网入口。请保持 Tailscale 连接，扫分享人提供的私网手机配对码，用这个浏览器打开。";
+    return "请用此浏览器打开网关电脑提供的配对码，或连接受信热点并打开热点入口。";
+  }
+  if(!st) return data?.reason||"正在等待控制板回传。";
+  if(st.wet) return "雨锁已阻止开帘。读数回升到 3400 后解除。";
+  if(st.mode==="AUTO") return "按光照自动开合。切到手动可自行开关帘。";
+  if(st.mode==="SET") return "控制板正在设置光照阈值。切到手动可自行开关帘。";
+  return "";
+}
+function lastReport(){
+  if(!samplesAt) return data?.online?"设备在线 · 等待回传时间":"等待首次回传";
+  const age=Math.floor((Date.now()-samplesAt)/1000);
+  if(data?.online && !data.networkError && age>=0 && age<60)
+    return age<1?"设备刚刚回传":"设备 "+age+" 秒前回传";
+  const day=new Date(samplesAt).toDateString()!==new Date().toDateString()?dateFormat.format(samplesAt)+" ":"";
+  return "上次回传 "+day+clockFormat.format(samplesAt);
+}
+function paintLog(){
+  const items=showAll?events:events.slice(0,3);
+  const key=JSON.stringify(items);
+  if(key!==lastLogKey){
+    lastLogKey=key;
+    const list=byId("eventList");
+    list.textContent="";
+    for(const item of items){
+      const li=document.createElement("li"),time=document.createElement("time"),label=document.createElement("span");
+      time.dateTime=new Date(item.at).toISOString();
+      time.textContent=clockFormat.format(item.at);
+      time.title=new Date(item.at).toLocaleString("zh-CN");
+      label.textContent=eventNames[item.kind];
+      li.append(time,label);list.append(li);
+    }
+  }
+  byId("eventEmpty").hidden=events.length>0;
+  text("eventEmpty",unauthorized?"配对后可查看设备动作。":data?.online?"等待下一次开合、模式切换或雨锁变化。":"等待设备回传事件。");
+  byId("more").hidden=events.length<=3;
+  byId("more").setAttribute("aria-expanded",String(showAll));
+  text("more",showAll?"收起记录":"查看全部 "+events.length+" 条");
+}
+function paint(){
+  const st=!unauthorized && data?.online ? data.state : null;
+  const port=accessChecked && !unauthorized && !data?.networkError && typeof data?.port==="string" ? data.port.trim() : "";
+  text("serialPort",port?"串口 "+port:"");
+  byId("serialPort").hidden=!port;
+  byId("connection").classList.toggle("online",Boolean(st));
+  let status="连接中";
+  if(data?.networkError) status="网关未连接";
+  else if(accessChecked && unauthorized) status="待配对";
+  else if(st) status="已连接";
+  else if(port) status="等待控制板回传";
+  else if(data?.reason==="正在查找串口" || /^未检测到/.test(data?.reason)) status="正在查找串口";
+  else if(data) status="控制板离线";
+  text("connectionText",status);
+  const target=st?.curtain||"";
+  byId("overview").dataset.known=String(Boolean(st));
+  byId("overview").dataset.wet=String(Boolean(st?.wet));
+  byId("window").dataset.target=target;
+  renderCurtain(target);
+  text("target",st?(target==="OPEN"?"开帘":"关帘"):"待连接");
+  byId("target").classList.toggle("waiting",!st);
+  text("mode",st?(modeNames[st.mode]||"未知")+"模式":"等候设备");
+  text("lock",st?(st.wet?"雨锁生效":"已解除"):"—");
+  text("light",st?String(st.light):"—");text("rain",st?String(st.rain):"—");
+  const hasLightAdc=Number.isInteger(st?.light_adc) && st.light_adc>=0 && st.light_adc<=4095;
+  byId("lightRawLine").hidden=!hasLightAdc;
+  text("lightRaw",hasLightAdc?String(st.light_adc):"—");
+  byId("lightMeter").style.width=(st?st.light:0)+"%";
+  const threshold=st?.light_threshold;
+  const synced=Number.isInteger(threshold) && threshold>=0 && threshold<=100;
+  const lightBar=byId("lightBar");
+  lightBar.classList.toggle("has-threshold",synced);
+  if(synced) lightBar.style.setProperty("--threshold",threshold+"%");
+  else lightBar.style.removeProperty("--threshold");
+  text("lightThreshold",synced?"白线 · 自动阈值 "+threshold+"%":st?"控制板未上报光照阈值":"等待同步光照阈值");
+  byId("lightRule").hidden=!synced;
+  text("lightSettings",synced?"上电默认 38%。在 OLED 设置页，开帘键加 1 个百分点，关帘键减 1 个百分点，白线随设置移动。光照连续 30 轮高于阈值才开帘，连续 30 轮低于阈值才关帘。读数等于阈值时，连续轮数清零。":st?"请在 OLED 设置页查看当前阈值。":"等待控制板回传设置。");
+  paintThresholdEditor(st,synced);
+  const wetness=st?Math.round(platePercent(st.rain)):null;
+  text("wetness",wetness===null?"—":String(wetness));
+  byId("rainMeter").style.width=(wetness??0)+"%";
+  byId("rainbar").style.setProperty("--threshold",platePercent(st?.wet?3400:2800)+"%");
+  text("threshold",st?.wet?"≥ 3400 ADC 解除雨锁":"≤ 2800 ADC 触发雨锁");
+  text("sync",lastReport());
+  byId("sync").title=samplesAt?new Date(samplesAt).toLocaleString("zh-CN"):"";
+  for(const b of buttons){
+    const cmd=b.dataset.cmd,isMode=cmd.startsWith("MODE ");
+    const selected=Boolean(st && isMode && cmd==="MODE "+st.mode);
+    if(isMode) b.setAttribute("aria-pressed",String(selected));
+    b.disabled=!st || sending || Boolean(awaitingState || thresholdPending) || selected || (!isMode && (st.mode!=="MANUAL" || (cmd==="OPEN" && st.wet)));
+  }
+  const saved=Boolean(token && rememberedToken()===token);
+  byId("rememberControl").hidden=accessKind!=="paired" || !pairingVerified || unauthorized;
+  byId("remember").checked=saved;
+  byId("remember").disabled=!saved && (!pairingVerified || unauthorized);
+  text("pairNote",storageMessage || (saved?"已记住。以后用此浏览器打开书签即可。":"在自己的手机上勾选后，可从书签直接进入。"));
+  text("hint",help(st));text("feedback",feedback);paintLog();updatePairCodes();
+}
+function validPercent(value){return /^[0-9]{1,3}$/.test(value) && Number(value)<=100;}
+function paintThresholdEditor(st,synced){
+  const editable=synced && st?.light_edit===true;
+  const input=byId("lightInput"), value=thresholdDraft ?? (synced?String(st.light_threshold):"");
+  if(input.value!==value) input.value=value;
+  input.disabled=!editable || sending || Boolean(thresholdPending || awaitingState);
+  const valid=validPercent(value);
+  input.setAttribute("aria-invalid",String(editable && thresholdDraft!==null && !valid));
+  byId("applyLight").disabled=input.disabled || !valid || Number(value)===st?.light_threshold;
+  const note=editable && !valid?"请输入 0 到 100 的整数。":thresholdNote ||
+             (st && !editable?"请在 OLED 上调节。":"");
+  text("lightNote",note);
+}
+function stopThresholdWait(note){
+  if(thresholdPending){thresholdPending=null;thresholdNote=note;}
+}
+function checkThresholdReport(result){
+  const pending=thresholdPending;
+  if(!pending?.acknowledged) return;
+  if(!result.online || result.state?.light_edit!==true){
+    stopThresholdWait("设备连接或设置权限已变更，请核对回传值。");
+  }else if(result.state.light_threshold===pending.value && Number.isSafeInteger(result.received_at) &&
+           result.received_at>0 && result.received_at!==pending.previous){
+    thresholdDraft=null;
+    stopThresholdWait("设备已回传 "+pending.value+"%。");
+  }else if(Date.now()>=pending.deadline){
+    stopThresholdWait("尚未收到目标阈值，请核对当前白线后重试。");
+  }
+}
+async function api(url,options={},timeout=3000){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
+  try{
+    const headers={"X-Curtain-Client":"dashboard",...options.headers};
+    if(token && accessKind!=="wifi" && url!=="/api/access") headers.Authorization="Bearer "+token;
+    const response=await fetch(url,{...options,signal:ctrl.signal,cache:"no-store",headers});
+    if(response.status===401) throw new Error("UNAUTHORIZED");
+    if(!response.ok && options.method!=="POST") throw new Error("HTTP "+response.status);
+    const body=await response.json();
+    if(!response.ok && !(options.method==="POST" && Object.prototype.hasOwnProperty.call(resultText,body?.result)))
+      throw new Error("HTTP "+response.status);
+    return body;
+  }finally{clearTimeout(timer);}
+}
+async function readState(){
+  if(sending || polling || document.hidden || (accessChecked && unauthorized) || Date.now()<nextAccessAttempt) return;
+  const stamp=epoch; polling=true;
+  try{
+    if(!accessChecked){
+      let entry;
+      try{
+        entry=await api("/api/access");
+      }catch(err){
+        if(stamp!==epoch) return;
+        const unsupported=err.name==="SyntaxError" || ["UNAUTHORIZED","HTTP 403","HTTP 404","HTTP 405","HTTP 501"].includes(err.message);
+        if(!unsupported){
+          nextAccessAttempt=Date.now()+5000;
+          throw err;
+        }
+      }
+      if(stamp!==epoch) return;
+      accessChecked=true;
+      if(entry?.access==="wifi"){
+        accessKind="wifi";token="";unauthorized=false;
+      }else if(entry?.access==="local" && typeof entry.token==="string" && entry.token.length){
+        accessKind="local";token=entry.token;unauthorized=false;
+      }
+      if(unauthorized){data=null;return;}
+    }
+    const result=await api("/api/state");
+    if(stamp!==epoch) return;
+    if(typeof result?.online!=="boolean" || (result.online && !result.state)) throw new Error("STATE");
+    if(!thresholdPending && thresholdDraft===null && data?.state?.light_threshold!==result.state?.light_threshold)
+      thresholdNote="";
+    data=result;pairingVerified=true;
+    checkThresholdReport(result);
+    if(awaitingState && result.online && (!Number.isSafeInteger(result.received_at) || result.received_at!==awaitingState.previous))
+      awaitingState=null;
+    if(Number.isSafeInteger(result.received_at) && result.received_at>0) samplesAt=result.received_at;
+    else if("received_at" in result) samplesAt=null;
+    if(Array.isArray(result.events)){
+      events=result.events.filter(e=>e && Object.prototype.hasOwnProperty.call(eventNames,e.kind) && Number.isSafeInteger(e.at) && e.at>0);
+      if(events.length<=3) showAll=false;
+    }
+  }catch(err){
+    if(stamp!==epoch) return;
+    if(err.message==="UNAUTHORIZED") forgetInvalidToken();
+    else {
+      data={networkError:true,reason:"无法联系网关电脑。请检查热点或 Tailscale 连接。"};
+      stopThresholdWait("连接中断，请在重连后核对设备阈值。");
+    }
+  }finally{
+    polling=false;
+    if(stamp===epoch || unauthorized) paint();
+    else if(!sending) readState();
+  }
+}
+function postCommand(command){
+  return api("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({command})},3500);
+}
+byId("lightInput").addEventListener("input",event=>{
+  thresholdDraft=event.target.value;thresholdNote="";paint();
+});
+byId("lightInput").addEventListener("blur",()=>{
+  if(validPercent(thresholdDraft) && Number(thresholdDraft)===data?.state?.light_threshold) thresholdDraft=null;
+});
+byId("lightForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(byId("applyLight").disabled || sending || thresholdPending) return;
+  const value=Number(byId("lightInput").value);
+  const pending={value,previous:samplesAt,acknowledged:false,deadline:0};
+  thresholdPending=pending;sending=true;epoch++;thresholdNote="正在发送…";paint();
+  try{
+    const reply=await postCommand("SET LIGHT "+value);
+    if(thresholdPending!==pending) return;
+    if(reply.result==="OK"){
+      pending.acknowledged=true;pending.deadline=Date.now()+6500;
+      thresholdNote="等待控制板回传 "+value+"%…";
+    }else stopThresholdWait(resultText[reply.result] || "设备未接受设置。");
+  }catch(err){
+    if(thresholdPending===pending){
+      if(err.message==="UNAUTHORIZED") forgetInvalidToken();
+      else stopThresholdWait("未收到设备确认，请核对回传的阈值。");
+    }
+  }finally{sending=false;paint();readState();}
+});
+for(const b of buttons) b.addEventListener("click",async()=>{
+  if(b.disabled || sending) return;
+  const stamp=++epoch,cmd=b.dataset.cmd;
+  sending=true;awaitingState={previous:samplesAt};feedback="等待设备确认…";paint();
+  try{
+    const reply=await postCommand(cmd);
+    if(stamp===epoch) feedback=reply.result==="OK"?"设备已确认“"+commandNames[cmd]+"”指令。":resultText[reply.result]||"未收到设备确认。";
+  }catch(err){
+    if(stamp===epoch){
+      if(err.message==="UNAUTHORIZED") forgetInvalidToken();
+      feedback=unauthorized?"":"未收到设备确认，请核对最新目标。";
+    }
+  }finally{
+    sending=false;
+    if(unauthorized) paint();
+    else readState();
+  }
+});
+for(const card of qrCards) card.querySelector("button").addEventListener("click",()=>loadPairCode(card));
+const sharing=byId("sharing");
+sharing.addEventListener("toggle",()=>{
+  if(sharing.open) updatePairCodes();
+  else clearPairCodes();
+});
+document.querySelector(".pair-jump").addEventListener("click",()=>{sharing.open=true;});
+window.addEventListener("pagehide",()=>{pairingVerified=false;clearPairCodes();});
+byId("remember").addEventListener("change",()=>{
+  const enable=byId("remember").checked;
+  try {
+    if(enable && pairingVerified && token){
+      localStorage.setItem(savedKey,token);
+      if(localStorage.getItem(savedKey)!==token) throw new Error("storage unavailable");
+    } else {
+      // A tab opened from a saved bookmark keeps its current session after opt-out.
+      if(token) {try{sessionStorage.setItem("curtainToken",token);}catch{}}
+      if(localStorage.getItem(savedKey)===token) localStorage.removeItem(savedKey);
+    }
+    storageMessage=enable?"":"已取消记住。当前页面仍可使用。";
+  } catch {storageMessage="浏览器未能更改保存设置。可在普通浏览窗口中重试。";}
+  paint();
+});
+window.addEventListener("storage",e=>{if(e.key===savedKey || e.key===null){storageMessage="";paint();}});
+byId("more").addEventListener("click",()=>{showAll=!showAll;paintLog();});
+function refreshOnReturn(){
+  epoch++;data=null;paint();readState();
+}
+document.addEventListener("visibilitychange",refreshOnReturn);
+window.addEventListener("pageshow",e=>{if(e.persisted) refreshOnReturn();});
+window.addEventListener("online",()=>{
+  if(unauthorized){accessChecked=false;nextAccessAttempt=0;}
+  refreshOnReturn();
+});
+window.addEventListener("hashchange",()=>{takeLinkToken();paint();readState();});
+takeLinkToken();paint();readState();setInterval(readState,800);
+</script>
+</body>
+</html>

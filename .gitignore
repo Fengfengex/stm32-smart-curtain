@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+**/Project Backups/
+*.workspace
+*.uvguix.*
+MDK/Listings/
+MDK/Objects/*
+!MDK/Objects/project.hex
+~$*
+手机控制/
+*.log
+手机配对.png
+手机二维码/
+
