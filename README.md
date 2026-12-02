@@ -2,7 +2,7 @@
 
 基于 STM32F103C8T6 的课程设计。控制板采集光照和雨滴信号，通过 180° 舵机带动齿轮和齿条开合窗帘。OLED 显示读数、模式和开合目标，实体按键和网页都能操作窗帘。
 
-bilibili.com/video/BV1LAkvzjEe4/?spm_id_from=333.1387.homepage.video_card.click
+【基于STM32的智能窗帘-课设】 https://www.bilibili.com/video/BV1LAkvzjEe4/?share_source=copy_web&vd_source=2460be4b8b5a3ab5aff78342d324f6b2
 
 <img width="1707" height="1280" alt="实物图" src="https://github.com/user-attachments/assets/08fb78fd-81c8-40aa-b67c-63f4f794b7a0" />
 
