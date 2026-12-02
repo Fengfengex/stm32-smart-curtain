@@ -1,6 +1,8 @@
-# STM32 智能窗帘
+<img width="1707" height="1280" alt="实物图" src="https://github.com/user-attachments/assets/607e71da-c21b-4e30-930f-61da767f0739" /># STM32 智能窗帘
 
 基于 STM32F103C8T6 的课程设计。控制板采集光照和雨滴信号，通过 180° 舵机带动齿轮和齿条开合窗帘。OLED 显示读数、模式和开合目标，实体按键和网页都能操作窗帘。
+
+<img width="1707" height="1280" alt="实物图" src="https://github.com/user-attachments/assets/08fb78fd-81c8-40aa-b67c-63f4f794b7a0" />
 
 ## 控制逻辑
 
